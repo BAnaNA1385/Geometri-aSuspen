@@ -3,21 +3,40 @@ import numpy as np
 import json
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
-
-
+from scipy.optimize import minimize
+from fastapi import FastAPI, Request, Form
+from fastapi.responses import StreamingResponse, HTMLResponse
+from fastapi.templating import Jinja2Templates
+import io
+import uvicorn
+templates = Jinja2Templates(directory="templates")
+app = FastAPI()
 class Car:
-    def __init__(self, car_length, front_track, back_track, CoG_height, CoG_y_pos, front_geometry, rear_geometry):
+    def __init__(self, car_length, front_track, back_track, CoG_height, CoG_y_pos, front_geometry, rear_geometry, mass_distribution):
         self.front_axle = Axle(front_track, front_geometry)
         self.rear_axle = Axle(back_track, rear_geometry)
         self.coordinates_zero = np.array([0.0, 0.0, 0.0])
         self.coordinates_front = np.array([car_length/2 - CoG_y_pos, 0, 0.0])
         self.coordinates_rear = np.array([-car_length/2 + CoG_y_pos, 0, 0.0])
+        self.car_length = car_length
+        self.mass_distribution = mass_distribution
+        self.CoG_height = CoG_height
 
     def get_roll_axis(self):
         roll_centre_front = self.front_axle.get_roll_centre()
         roll_centre_back = self.rear_axle.get_roll_centre()
         return roll_centre_front-roll_centre_back
 
+    def roll_centre_height(self):
+        axis =  self.get_roll_axis()
+        return axis[1]
+
+    def get_front_pickUp_angle(self, anti_dive):
+        return math.degrees(math.atan(self.CoG_height*anti_dive/(self.mass_distribution*self.car_length)))
+    
+    def get_rear_pickUp_angle(self, anti_lift):
+        return math.degrees(math.atan(self.CoG_height*anti_lift/((100-self.mass_distribution)*self.car_length)))
+    
 
 
 class Axle:
@@ -29,7 +48,7 @@ class Axle:
     def get_roll_centre(self):
         instant_centre = self.right_wheel.get_instant_centre()
         vector = np.array(instant_centre) - self.coordinates_contact_point
-        roll_centre = (self.coordinates_contact_point + vector)/2
+        roll_centre = self.coordinates_contact_point + vector*0.5
         return roll_centre
 
 
@@ -52,7 +71,7 @@ class OneWheel:
             return [np.nan, np.nan]
 
         t = (proj_up[2] * (y_low - y_up) - proj_low[0] * (z_low - z_up)) / denom
-        y_int = y_up + t * proj_up[0]
+        y_int = y_up + t * proj_up[1]
         z_int = z_up + t * proj_up[2]
         return [0, y_int, z_int]
 
@@ -318,7 +337,7 @@ class Main:
 
         fig = plt.figure(figsize=(8, 6))
         ax = fig.add_subplot(111, projection="3d")
-        sc = ax.scatter(xs, ys, zs, c=values, cmap="viridis", s=30)
+        sc = ax.scatter(xs, ys, zs, c=values, cmap="viridis", s=10)
 
         ax.set_xlabel("X")
         ax.set_ylabel("Y")
@@ -327,8 +346,15 @@ class Main:
         fig.colorbar(sc, ax=ax, label=parameter)
         plt.show()
 
+    def inner_pickUp_optimisation(self, RC_target, anti_lift_target, anti_dive_target):
+        UL_in_r = vars[6:9]; LL_in_r = vars[9:12]
+        rc = self.car.roll_centre_height()
+        rc_err = (rc - RC_target)
+
+
+
 
 # Example run
 prueba = Main([-3, 536, 130],[0,0,0], 0, 0,0,0)
-prueba.find_near_points([-10, 480, 265],1, 0.1, "rear")
+prueba.find_near_points([-10, 480, 265],1, 0.09, "rear")
 prueba.parameter_heatmap(prueba.possible_points_back, parameter="mechanical_trail")
