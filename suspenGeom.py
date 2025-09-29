@@ -43,15 +43,15 @@ class OneWheel:
 
     def get_instant_centre(self):
         x_up, y_up, z_up = self.upper_wishbone.outside_pick_up.coordinates
-        x_low, y_up, z_low = self.lower_wishbone.outside_pick_up.coordinates
+        x_low, y_low, z_low = self.lower_wishbone.outside_pick_up.coordinates
         proj_up = self.upper_wishbone.direction_vector
         proj_low = self.lower_wishbone.direction_vector
 
-        denom = proj_low[2] * proj_up[0] - proj_low[0] * proj_up[2]
+        denom = proj_low[2] * proj_up[1] - proj_low[1] * proj_up[2]
         if abs(denom) < 1e-12:
             return [np.nan, np.nan]
 
-        t = (proj_up[2] * (x_low - x_up) - proj_low[0] * (z_low - z_up)) / denom
+        t = (proj_up[2] * (y_low - y_up) - proj_low[0] * (z_low - z_up)) / denom
         y_int = y_up + t * proj_up[0]
         z_int = z_up + t * proj_up[2]
         return [0, y_int, z_int]
@@ -232,7 +232,7 @@ class Main:
                        front_geometry=self.geom.front_geom,
                        rear_geometry=self.geom.rear_geom)
         self.starting_point_front, _ = self.to_wheel_local(starting_point_front_low, axle = "front")
-        self.starting_point_back, _ = self.to_wheel_local(starting_point_front_low, axle = "rear")
+        self.starting_point_back, _ = self.to_wheel_local(starting_point_rear_low, axle = "rear")
         self.point_in_floor_front, self.vector_of_line_front = self.define_outer_PickUp_line(
             self.starting_point_front, scrub_radius_front, mechanical_trail_front)
         self.point_in_floor_back, self.vector_of_line_back = self.define_outer_PickUp_line(
@@ -262,7 +262,7 @@ class Main:
             self.possible_points_front.extend(pts)
             File(file='points.json', method='write', data=self.possible_points_front)
             if len(self.possible_points_front) == 0:
-                print('the sphere does not touch the line, the closest point in the line to the given point is:')
+                print('the front sphere does not touch the line, the closest point in the line to the given point is:')
                 print(Points().get_closest_point(self.point_in_floor_front, self.vector_of_line_front, aprox_coord)+np.array(offset))
                 points = Points().define_sphere(aprox_coord, radius, step)
                 self.possible_points_front.extend(points)
@@ -274,7 +274,7 @@ class Main:
             self.possible_points_back.extend(pts)
             File(file='points.json', method='write', data=self.possible_points_back)
             if len(self.possible_points_back) == 0:
-                print('the sphere does not touch the line, the closest point in the line to the given point is:')
+                print('the rear sphere does not touch the line, the closest point in the line to the given point is:')
                 print(Points().get_closest_point(self.point_in_floor_back, self.vector_of_line_back, aprox_coord)+np.array(offset))
                 points = Points().define_sphere(aprox_coord, radius, step)
                 self.possible_points_back.extend(points)
@@ -331,4 +331,4 @@ class Main:
 # Example run
 prueba = Main([-3, 536, 130],[0,0,0], 0, 0,0,0)
 prueba.find_near_points([-10, 480, 265],1, 0.1, "rear")
-prueba.parameter_heatmap(prueba.possible_points_rear)
+prueba.parameter_heatmap(prueba.possible_points_back, parameter="mechanical_trail")
